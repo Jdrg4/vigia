@@ -1,0 +1,38 @@
+# vigia: Frigate graba y detecta; el servicio "vigia" avisa por Telegram si no hay nadie en casa.
+# Todo lo privado (claves de la cámara, token del bot, celulares) va en .env, que no se sube al repo.
+services:
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:stable
+    container_name: frigate
+    restart: unless-stopped
+    shm_size: "256mb"
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128   # gráfica Intel para decodificar video
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./frigate:/config
+      - ${VIGIA_STORAGE:-./grabaciones}:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    ports:
+      - "8971:8971"              # interfaz web (con usuario y contraseña)
+      - "127.0.0.1:5000:5000"    # API sin autenticación: solo para vigia, en esta misma máquina
+    env_file: .env
+    environment:
+      LIBVA_DRIVER_NAME: ${LIBVA_DRIVER_NAME:-iHD}
+
+  vigia:
+    build: .
+    container_name: vigia
+    restart: unless-stopped
+    network_mode: host           # para ver la red de la casa (¿está el celular?) y la API local de Frigate
+    env_file: .env
+    environment:
+      FRIGATE_URL: http://127.0.0.1:5000
+      STATE_PATH: /data/state.json
+    volumes:
+      - ./data:/data
+    depends_on:
+      - frigate

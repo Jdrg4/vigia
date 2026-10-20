@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
+  <title id="t">vigia</title>
+  <desc id="d">vigia: your camera records to your own disk and alerts you on Telegram with the clip when nobody is home.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#0f2a2a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.45" r="0.45">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#glow)"/>
+  <!-- una cámara con su campo de visión y un aviso -->
+  <g transform="translate(930 110)">
+    <path d="M60 60 L230 0 L230 180 Z" fill="#2dd4bf" fill-opacity="0.12"/>
+    <rect x="0" y="35" width="90" height="56" rx="12" fill="#16212f" stroke="#2dd4bf" stroke-width="4"/>
+    <circle cx="62" cy="63" r="15" fill="#0b1220" stroke="#2dd4bf" stroke-width="4"/>
+    <circle cx="62" cy="63" r="5" fill="#e11d48"/>
+    <rect x="30" y="91" width="10" height="40" fill="#2dd4bf"/>
+    <rect x="10" y="131" width="50" height="8" rx="4" fill="#2dd4bf"/>
+    <g transform="translate(140 120)">
+      <rect x="0" y="0" width="150" height="58" rx="14" fill="#229ed9"/>
+      <path d="M22 30 L58 16 L50 46 L42 36 Z" fill="#ffffff"/>
+      <rect x="70" y="18" width="62" height="8" rx="4" fill="#ffffff" opacity="0.9"/>
+      <rect x="70" y="33" width="44" height="8" rx="4" fill="#ffffff" opacity="0.6"/>
+    </g>
+  </g>
+  <text x="96" y="190" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="104" font-weight="800" fill="#ffffff" letter-spacing="-3">vigia</text>
+  <text x="100" y="250" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="32" fill="#d8f3ef">Your camera, your disk, your phone.</text>
+  <text x="100" y="300" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#8fb3ad">Frigate records locally; Telegram brings you the clip when nobody is home.</text>
+</svg>

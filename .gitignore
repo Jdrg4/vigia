@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+frigate/config.yml
+frigate/*.db*
+frigate/model_cache/
+frigate/.*
+grabaciones/
+data/
+CLAUDE.local.md
+docs/superpowers/
+.superpowers/
