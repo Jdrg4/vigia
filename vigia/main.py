@@ -7,22 +7,28 @@ import time
 
 from vigia import frigate, presence, telegram
 
-LABELS_ES = {'person': 'Persona', 'car': 'Carro', 'dog': 'Perro', 'cat': 'Gato', 'motorcycle': 'Moto',
-             'bicycle': 'Bicicleta'}
+LABELS_ES = {'person': 'Persona', 'persona': 'Persona', 'car': 'Carro', 'dog': 'Perro', 'perro': 'Perro',
+             'cat': 'Gato', 'gato': 'Gato', 'motorcycle': 'Moto', 'bicycle': 'Bicicleta'}
 WINDOW = 1800  # se miran los eventos de la última media hora: uno largo aparece al terminar
 
 
 def caption(e):
     hora = time.strftime('%H:%M', time.localtime(e['start_time']))
-    score = (e.get('data') or {}).get('score') or e.get('top_score')
+    data = e.get('data') or {}
+    # el clasificador "mascotas" deja persona/gato/perro en sub_label; gato o perro solo si el detector dudó
+    sub = frigate.sub_label(e)
+    use_sub = sub == 'persona' or frigate.is_other(e, ('gato', 'perro'))
+    label = sub if use_sub else e['label']
+    score = (data.get('sub_label_score') if use_sub else None) or frigate.score(e)
     pct = ' · %d%%' % round(score * 100) if score else ''
-    return '%s en %s%s · %s' % (LABELS_ES.get(e['label'], e['label']), e['camera'], pct, hora)
+    return '%s en %s%s · %s' % (LABELS_ES.get(label, label), e['camera'], pct, hora)
 
 
 class Vigia:
     def __init__(self, state_path, labels, bot, chat_id, list_events, fetch, frigate_url, is_home,
-                 clock=time.time, log=print):
-        self.state_path, self.labels, self.bot = state_path, labels, bot
+                 clock=time.time, log=print, min_score=0, ignore_sub=()):
+        self.state_path, self.labels, self.bot, self.min_score = state_path, labels, bot, min_score
+        self.ignore_sub = {s.lower() for s in ignore_sub}
         self.list_events, self.fetch, self.base, self.is_home = list_events, fetch, frigate_url.rstrip('/'), is_home
         self.clock, self.log = clock, log
         try:
@@ -53,7 +59,8 @@ class Vigia:
             self.bot.text(self.chat_id, '(No pude bajar el clip de este aviso: %s)' % str(ex)[:120])
 
     def tick(self):
-        new = [e for e in frigate.ready(self.list_events(self.clock() - WINDOW), self.labels) if e['id'] not in self.seen]
+        new = [e for e in frigate.ready(self.list_events(self.clock() - WINDOW), self.labels, self.min_score,
+                                     self.ignore_sub) if e['id'] not in self.seen]
         if not new:
             return
         home = self.is_home()
@@ -100,7 +107,9 @@ def main():
               labels=set(env_list('LABELS') or ['person']), bot=bot,
               chat_id=os.environ.get('TELEGRAM_CHAT_ID'),
               list_events=lambda after: frigate.list_events(base, after), fetch=frigate.fetch,
-              frigate_url=base, is_home=who.home, log=log)
+              frigate_url=base, is_home=who.home, log=log,
+              min_score=float(os.environ.get('MIN_SCORE') or '0'),
+              ignore_sub=env_list('IGNORE_SUB_LABELS') if 'IGNORE_SUB_LABELS' in os.environ else ['gato', 'perro', 'none'])
     if not v.chat_id:
         v.chat_id = wait_for_chat(bot, log)
         v.save()

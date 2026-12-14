@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from vigia import frigate, presence, telegram
-from vigia.main import Vigia
+from vigia.main import Vigia, caption
 
 ARP = """IP address       HW type     Flags       HW address            Mask     Device
 192.168.1.20     0x1         0x2         aa:bb:cc:dd:ee:01     *        eth0
@@ -27,6 +27,43 @@ class FrigateTest(unittest.TestCase):
     def test_url_de_eventos(self):
         self.assertEqual(frigate.events_url('http://f:5000', 123.5),
                          'http://f:5000/api/events?after=123.5&limit=50&include_thumbnails=0')
+
+    def test_puntaje_minimo(self):
+        # un perro o una silla que el modelo confunde con persona suele quedar con puntaje bajo
+        bajo, alto, viejo = ev(1), ev(2), ev(3)
+        bajo['data'] = {'top_score': 0.71, 'score': 0.9}
+        alto['data'] = {'top_score': 0.86}
+        viejo['data'], viejo['top_score'] = {}, 0.8   # Frigate viejo: top_score fuera de data
+        self.assertEqual(frigate.score(bajo), 0.71)
+        self.assertEqual([e['id'] for e in frigate.ready([bajo, alto, viejo], {'person'}, 0.75)], ['e2', 'e3'])
+        self.assertEqual(len(frigate.ready([bajo, alto, viejo], {'person'})), 3)   # sin mínimo, todos
+
+    def test_descarta_lo_que_el_clasificador_dice_que_no_es_persona(self):
+        # el modelo de Frigate cree ver una persona; el clasificador propio ("mascotas") dice que es el gato
+        gato, persona, sin = ev(1), ev(2), ev(3)
+        gato['sub_label'], persona['sub_label'] = 'gato', 'persona'
+        gato['data']['top_score'] = 0.77
+        listos = frigate.ready([gato, persona, sin], {'person'}, ignore_sub={'gato', 'perro', 'none'})
+        self.assertEqual([e['id'] for e in listos], ['e2', 'e3'])
+        # Frigate viejo manda el sub_label como [nombre, puntaje]
+        gato['sub_label'] = ['Gato', 0.97]
+        self.assertEqual(frigate.ready([gato], {'person'}, ignore_sub={'gato'}), [])
+        # si el detector está seguro (>= 0.8) se avisa igual: puede ser una persona que lleva al perro
+        gato['data']['top_score'] = 0.83
+        self.assertEqual(len(frigate.ready([gato], {'person'}, ignore_sub={'gato'})), 1)
+
+    def test_texto_usa_el_clasificador(self):
+        e = ev(1)
+        e['start_time'] = 0
+        e['sub_label'], e['data'] = 'gato', {'top_score': 0.77, 'score': 0.7, 'sub_label_score': 0.98}
+        self.assertTrue(caption(e).startswith('Gato en entrada · 98%'))
+        e['data']['top_score'] = 0.83   # detector seguro: se dice persona aunque el clasificador vea un gato
+        self.assertTrue(caption(e).startswith('Persona en entrada'))
+
+    def test_descarta_falsos_positivos(self):
+        e = ev(1)
+        e['false_positive'] = True
+        self.assertEqual(frigate.ready([e], {'person'}), [])
 
 
 class PresenceTest(unittest.TestCase):

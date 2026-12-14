@@ -23,7 +23,22 @@ cameras:
       enabled: true   # en Frigate reciente viene apagada si no se dice
       fps: 5
     objects:
-      track: [person]
+      # Se siguen también perros y gatos: así el modelo los nombra como lo que son. vigia solo avisa de LABELS.
+      # No subas el threshold de person: el modelo de CPU nunca pasa de 0.84 y muchas personas reales quedan en
+      # 0.71-0.77. Lo que confunde (un gato pegado a la cámara) se corrige con el clasificador de abajo.
+      track: [person, dog, cat]
+
+# Clasificador propio, entrenado con fotos de esta cámara (Frigate → Clasificación). Revisa cada "persona" y le pone
+# sub_label: persona, gato, perro o none. vigia no avisa de gato, perro ni none (IGNORE_SUB_LABELS).
+classification:
+  custom:
+    mascotas:
+      enabled: true
+      name: mascotas
+      threshold: 0.95
+      object_config:
+        objects: [person]
+        classification_type: sub_label
 
 record:
   enabled: true

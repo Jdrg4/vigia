@@ -81,15 +81,33 @@ which stays fixed for your home. Separate several with commas in `HOME_DEVICES`.
 | Variable (`.env`) | What it's for |
 |---|---|
 | `FRIGATE_CAM_PASSWORD` | Password of the camera's local video |
-| `VIGIA_STORAGE` | Recordings folder |
+| `VIGIA_STORAGE` | Recordings folder. If it is another disk, Docker must wait for it to mount (`RequiresMountsFor=` in `docker.service`); otherwise Frigate records underneath it, on the system disk |
 | `LIBVA_DRIVER_NAME` | `iHD` on Intel 6th gen or newer; `i965` on 4th-5th gen |
 | `TELEGRAM_TOKEN` / `TELEGRAM_CHAT_ID` | The bot; the chat is learned from `/start <code>` |
 | `HOME_DEVICES` | MACs of the household phones |
 | `AWAY_AFTER_MIN` | Minutes without seeing a phone before the house counts as empty (15) |
 | `LABELS` | What alerts: `person`, `car`, `dog`… (Frigate labels) |
+| `IGNORE_SUB_LABELS` | What the `mascotas` classifier marks and vigia skips (`gato,perro,none`) |
+| `MIN_SCORE` | Minimum detector score to alert (0 = Frigate's) |
 | `TZ` | Time zone for the alert time, e.g. `America/Bogota` |
 
 Retention and what gets detected are set in `frigate/config.yml` (`record` and `objects`).
+
+### If dogs, cats or objects arrive as "person"
+
+Frigate's CPU detector is generic: a cat right against the lens, a big dog or clothes hanging at night look like people
+to it, with the same scores as a real person (it never goes above 0.84). Raising the threshold doesn't help: real people
+get dropped. What does help is a **classifier trained on your own camera's pictures**:
+
+1. The template ships `classification.custom.mascotas`: it checks every "person" and sets `persona`, `gato` (cat),
+   `perro` (dog) or `none` (object or background).
+2. Train it in Frigate → **Classification** → `mascotas`: in "Recent" assign each picture to its class (mistakes above
+   all) and hit **Train**. 20-30 pictures per class already help; retrain when a new mistake shows up.
+3. vigia doesn't alert when the classifier said `gato`, `perro` or `none` (`IGNORE_SUB_LABELS`), unless the detector
+   was sure (0.8 or more): it could be someone walking the dog.
+4. Also tracking `dog` and `cat` (`objects.track`) helps the detector name them right from the start.
+
+To swap the detector itself for a better one there's [Frigate+](https://frigate.video/plus/) (paid).
 
 ## Security
 

@@ -40,6 +40,7 @@ docker logs -f vigia                          # qué está haciendo el avisador
   quitar el cifrado de imagen. Rutas: `/h264/ch1/main/av_stream` (grabar) y `/h264/ch1/sub/av_stream` (detectar).
 - La gráfica Intel de 4ª-5ª generación necesita `LIBVA_DRIVER_NAME=i965`; con `iHD` no decodifica.
 - El equipo puede estar en UTC: la hora de los avisos sale de `TZ`, no de la del sistema.
+- Si `VIGIA_STORAGE` está en otro disco con `nofail` y Docker arranca antes de montarlo, Frigate graba en la carpeta vacía de debajo, en el disco del sistema, sin dar error. Se evita con `RequiresMountsFor=` en `docker.service`.
 - Los celulares duermen el wifi a ratos: por eso "en casa" dura `AWAY_AFTER_MIN` desde la última vez que se vio la MAC.
 
 ## Antes de abrir un PR
