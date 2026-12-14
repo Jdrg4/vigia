@@ -5,23 +5,34 @@ import os
 import sys
 import time
 
-from vigia import frigate, presence, telegram
+from vigia import aprende, frigate, presence, telegram
 
 LABELS_ES = {'person': 'Persona', 'persona': 'Persona', 'car': 'Carro', 'dog': 'Perro', 'perro': 'Perro',
              'cat': 'Gato', 'gato': 'Gato', 'motorcycle': 'Moto', 'bicycle': 'Bicicleta'}
 WINDOW = 1800  # se miran los eventos de la última media hora: uno largo aparece al terminar
 
 
+def pretty(n):
+    """"gato_negro" → "Gato negro", "kakashi" → "Kakashi"; un nombre con mayúsculas se deja como está."""
+    n = n.replace('_', ' ').strip()
+    return n[:1].upper() + n[1:] if n == n.lower() else n
+
+
 def caption(e):
     hora = time.strftime('%H:%M', time.localtime(e['start_time']))
     data = e.get('data') or {}
-    # el clasificador "mascotas" deja persona/gato/perro en sub_label; gato o perro solo si el detector dudó
-    sub = frigate.sub_label(e)
-    use_sub = sub == 'persona' or frigate.is_other(e, ('gato', 'perro'))
-    label = sub if use_sub else e['label']
-    score = (data.get('sub_label_score') if use_sub else None) or frigate.score(e)
+    who = frigate.name(e)
+    if e['label'] == 'person' and frigate.is_other(e, ('gato', 'perro')):
+        label, score = LABELS_ES[frigate.kind(e)], frigate.kind_score(e)  # el clasificador corrigió al detector
+    elif who:
+        label, score = pretty(who), data.get('sub_label_score')  # una cara registrada o una mascota con nombre
+    elif e['label'] == 'person':
+        label, score = 'Persona desconocida', None
+    else:
+        label, score = LABELS_ES.get(e['label'], e['label']), None
+    score = score or frigate.score(e)
     pct = ' · %d%%' % round(score * 100) if score else ''
-    return '%s en %s%s · %s' % (LABELS_ES.get(label, label), e['camera'], pct, hora)
+    return '%s en %s%s · %s' % (label, e['camera'], pct, hora)
 
 
 class Vigia:
@@ -114,11 +125,22 @@ def main():
         v.chat_id = wait_for_chat(bot, log)
         v.save()
     log('vigia vigilando %s (en casa si se ve: %s)' % (base, ', '.join(env_list('HOME_DEVICES')) or 'nadie configurado'))
+    hora = None if os.environ.get('APRENDER_HORA', '3') == 'no' else int(os.environ.get('APRENDER_HORA', '3'))
+    aprendiz = aprende.Aprendiz(call=lambda m, path, body=None: aprende.http(m, base + path, body),
+                                models=env_list('APRENDER_MODELOS') or ['mascotas', 'quien'], log=log)
+    ultimo = None
     while True:
         try:
             v.tick()
         except Exception as ex:  # Frigate reiniciando o la red caída: se reintenta
             log('error: %s' % ex)
+        hoy = time.localtime()
+        if hora is not None and hoy.tm_hour == hora and ultimo != hoy.tm_yday:
+            ultimo = hoy.tm_yday  # una vez por noche; si falla, se reintenta mañana
+            try:
+                log('aprendizaje nocturno: %d fotos nuevas al entrenamiento' % aprendiz.run())
+            except Exception as ex:
+                log('aprender falló: %s' % ex)
         time.sleep(int(os.environ.get('POLL_SECONDS', '5')))
 
 

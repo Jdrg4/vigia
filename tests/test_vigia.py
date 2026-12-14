@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from vigia import frigate, presence, telegram
+from vigia import aprende, frigate, presence, telegram
 from vigia.main import Vigia, caption
 
 ARP = """IP address       HW type     Flags       HW address            Mask     Device
@@ -58,12 +58,84 @@ class FrigateTest(unittest.TestCase):
         e['sub_label'], e['data'] = 'gato', {'top_score': 0.77, 'score': 0.7, 'sub_label_score': 0.98}
         self.assertTrue(caption(e).startswith('Gato en entrada · 98%'))
         e['data']['top_score'] = 0.83   # detector seguro: se dice persona aunque el clasificador vea un gato
-        self.assertTrue(caption(e).startswith('Persona en entrada'))
+        self.assertTrue(caption(e).startswith('Persona desconocida en entrada'))
+
+    def test_tipo_como_atributo_deja_el_nombre_libre(self):
+        # el clasificador de tipo va en data.mascotas; el sub_label es el nombre que puso la cara
+        gato, jose = ev(1), ev(2)
+        gato['data'].update({'top_score': 0.75, 'mascotas': 'gato', 'mascotas_score': 0.99})
+        jose['data'].update({'top_score': 0.79, 'mascotas': 'persona', 'mascotas_score': 0.97,
+                             'sub_label_score': 0.93})
+        jose['sub_label'] = ['Jose', 0.93]
+        self.assertEqual([e['id'] for e in frigate.ready([gato, jose], {'person'}, ignore_sub={'gato'})], ['e2'])
+        gato['start_time'] = jose['start_time'] = 0
+        self.assertTrue(caption(gato).startswith('Gato en entrada · 99%'))
+        self.assertTrue(caption(jose).startswith('Jose en entrada · 93%'))
+        nadie = ev(3)
+        nadie['start_time'] = 0
+        self.assertTrue(caption(nadie).startswith('Persona desconocida en entrada · 81%'))
+
+    def test_mascota_con_nombre(self):
+        e = ev(1, label='cat')
+        e['start_time'], e['sub_label'] = 0, ['kakashi', 0.96]
+        e['data']['sub_label_score'] = 0.96
+        self.assertTrue(caption(e).startswith('Kakashi en entrada · 96%'))
+        e['sub_label'] = 'gato_negro'
+        self.assertTrue(caption(e).startswith('Gato negro en entrada'))
 
     def test_descarta_falsos_positivos(self):
         e = ev(1)
         e['false_positive'] = True
         self.assertEqual(frigate.ready([e], {'person'}), [])
+
+
+class AprendeTest(unittest.TestCase):
+    F = '1797279871.898415-f9mcxj-%s-%s-%s.webp'
+
+    def test_nombre_del_intento(self):
+        self.assertEqual(aprende.parse(self.F % ('1797280083.875157', 'gato_negro', '0.98')),
+                         ('1797279871.898415-f9mcxj', 'gato_negro', 0.98))
+        self.assertIsNone(aprende.parse('otra-cosa.webp'))
+
+    def test_elige_solo_lo_que_confirma_el_evento(self):
+        files = ['1.1-aaa-5.0-kakashi-0.99.webp', '1.1-aaa-6.0-kakashi-0.98.webp',   # mismo evento: uno
+                 '2.2-bbb-5.0-kakashi-0.99.webp',                                    # el evento dijo otra cosa
+                 '3.3-ccc-5.0-venus-0.80.webp',                                      # poco seguro
+                 '4.4-ddd-5.0-unknown-0.99.webp']                                    # desconocido: nunca
+        verdict = {'1.1-aaa': 'kakashi', '2.2-bbb': 'gato_negro', '3.3-ccc': 'venus', '4.4-ddd': 'x'}.get
+        self.assertEqual(aprende.pick(files, verdict, 0.97), {'1.1-aaa-5.0-kakashi-0.99.webp': 'kakashi'})
+
+    def test_tope_por_clase_y_rango_para_caras(self):
+        files = ['%d.0-e%d-5.0-jose-0.9%d.webp' % (i, i, i) for i in range(6)]
+        todo = lambda ev: 'jose'
+        self.assertEqual(len(aprende.pick(files, todo, 0.8, 0.95, per_class=3)), 3)
+        self.assertEqual(set(aprende.pick(files, todo, 0.8, 0.93, per_class=9).values()), {'jose'})
+        self.assertEqual(len(aprende.pick(files, todo, 0.8, 0.93, per_class=9)), 4)   # 0.90 a 0.93
+
+    def test_pase_completo_y_un_fallo_no_frena(self):
+        calls = []
+        def call(method, path, body=None):
+            calls.append((method, path, body))
+            if path == '/api/classification/roto/train':
+                raise OSError('sin red')
+            if path == '/api/classification/quien/train' and method == 'GET':
+                return ['1.1-aaa-5.0-kakashi-0.99.webp']
+            if path == '/api/faces':
+                return {'train': ['2.2-bbb-5.0-jose-0.85.webp'], 'jose': []}
+            if path == '/api/events/1.1-aaa':
+                return {'sub_label': ['kakashi', 0.99], 'data': {}}
+            if path == '/api/events/2.2-bbb':
+                return {'sub_label': ['jose', 0.9], 'data': {}}
+            return {}
+        logs = []
+        n = aprende.Aprendiz(call, ['roto', 'quien'], log=logs.append).run()
+        self.assertEqual(n, 2)
+        self.assertIn(('POST', '/api/classification/quien/dataset/categorize',
+                       {'category': 'kakashi', 'training_file': '1.1-aaa-5.0-kakashi-0.99.webp'}), calls)
+        self.assertIn(('POST', '/api/classification/quien/train', None), calls)
+        self.assertIn(('POST', '/api/faces/train/jose/classify', {'training_file': '2.2-bbb-5.0-jose-0.85.webp'}),
+                      calls)
+        self.assertTrue(any('roto' in m for m in logs))
 
 
 class PresenceTest(unittest.TestCase):

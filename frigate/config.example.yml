@@ -28,8 +28,11 @@ cameras:
       # 0.71-0.77. Lo que confunde (un gato pegado a la cámara) se corrige con el clasificador de abajo.
       track: [person, dog, cat]
 
-# Clasificador propio, entrenado con fotos de esta cámara (Frigate → Clasificación). Revisa cada "persona" y le pone
-# sub_label: persona, gato, perro o none. vigia no avisa de gato, perro ni none (IGNORE_SUB_LABELS).
+# Clasificadores propios, entrenados con fotos de esta cámara (Frigate → Clasificación).
+# - mascotas: revisa cada "persona" y dice qué es de verdad (persona, gato, perro o none). Va como atributo para dejar
+#   el sub_label libre para el nombre de la cara. vigia no avisa de gato, perro ni none (IGNORE_SUB_LABELS).
+# - quien: a cada gato o perro le pone su nombre (una clase por mascota; los de afuera con un nombre propio, p. ej.
+#   gato_vecino). vigia aprende solo cada noche (APRENDER_HORA) y en Clasificación → Recientes se corrige a mano.
 classification:
   custom:
     mascotas:
@@ -38,20 +41,20 @@ classification:
       threshold: 0.95
       object_config:
         objects: [person]
+        classification_type: attribute
+    quien:
+      enabled: true
+      name: quien
+      threshold: 0.9
+      save_attempts: 300
+      object_config:
+        objects: [cat, dog]
         classification_type: sub_label
 
-record:
+# Caras: Frigate junta las que ve en Caras → Entrenar; asígnale a cada una su nombre. Las que no reconoce quedan como
+# desconocidas y el aviso dice "Persona desconocida".
+face_recognition:
   enabled: true
-  continuous:
-    days: 7       # todo el video, una semana
-  alerts:
-    retain:
-      days: 30    # lo que tuvo una persona, un mes
-  detections:
-    retain:
-      days: 30
-
-snapshots:
-  enabled: true
-  retain:
-    default: 30
+  model_size: small
+  min_area: 500
+  save_attempts: 300

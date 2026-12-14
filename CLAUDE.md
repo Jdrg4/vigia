@@ -21,6 +21,7 @@ docker logs -f vigia                          # qué está haciendo el avisador
 | `vigia/presence.py` | ¿Hay alguien en casa? MAC de los celulares en `/proc/net/arp`, con margen `away_after` |
 | `vigia/telegram.py` | Bot por la API HTTP con stdlib: multipart, `/start <código>` para aprender el chat |
 | `vigia/main.py` | `Vigia.tick()`: eventos nuevos → aviso si nadie está; estado en `state.json` (escritura atómica) |
+| `vigia/aprende.py` | Aprendizaje nocturno: pasa al entrenamiento lo reconocido con seguridad (mascotas y caras) y reentrena |
 
 ## Reglas
 

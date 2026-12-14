@@ -89,6 +89,7 @@ para tu casa. Varias se separan con coma en `HOME_DEVICES`. Si no pones ninguna,
 | `LABELS` | Qué avisa: `person`, `car`, `dog`… (de las de Frigate) |
 | `IGNORE_SUB_LABELS` | Lo que el clasificador `mascotas` marca y no avisa (`gato,perro,none`) |
 | `MIN_SCORE` | Puntaje mínimo del detector para avisar (0 = el de Frigate) |
+| `APRENDER_HORA` / `APRENDER_MODELOS` | Hora (0-23, o `no`) del aprendizaje nocturno y los modelos que revisa |
 | `TZ` | Zona horaria de la hora de los avisos, p. ej. `America/Bogota` |
 
 Cuánto se guarda y qué se detecta se ajusta en `frigate/config.yml` (secciones `record` y `objects`).
@@ -106,6 +107,18 @@ pierden personas de verdad. Lo que sí sirve es un **clasificador entrenado con 
 3. vigia no avisa si el clasificador dijo `gato`, `perro` o `none` (`IGNORE_SUB_LABELS`), salvo que el detector
    estuviera seguro (0.8 o más): podría ser alguien que lleva al perro.
 4. Seguir también `dog` y `cat` (`objects.track`) ayuda a que el detector los nombre bien desde el principio.
+
+### Quién es quién: mascotas y personas por nombre
+
+- **Mascotas:** el modelo `quien` le pone nombre a cada gato o perro (una clase por mascota en Clasificación →
+  `quien`). Los animales de afuera llevan su propia clase (p. ej. `gato_vecino`): así se sabe que no son tuyos. Una
+  clase se renombra sin perder sus fotos.
+- **Personas:** el reconocimiento de caras de Frigate junta las caras en **Caras → Entrenar**; asígnale a cada una su
+  nombre. El aviso dice "Jose en entrada" y, si no reconoce la cara, "Persona desconocida en entrada".
+- **Aprende solo:** cada noche (`APRENDER_HORA`) vigia pasa al entrenamiento lo que Frigate reconoció con mucha
+  seguridad y que el evento entero confirma: un recorte por evento y pocos por clase, para no reforzar un error. En
+  caras toma las seguras pero no perfectas (0.80-0.95), que son las que le enseñan ángulos y luces nuevas. Si algo
+  entró mal, bórralo de la clase en la interfaz.
 
 Para cambiar el detector mismo por uno mejor está [Frigate+](https://frigate.video/plus/) (de pago).
 

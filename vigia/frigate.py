@@ -14,11 +14,41 @@ def score(e):
 
 
 def sub_label(e):
-    """Lo que dijo un clasificador propio de Frigate sobre el objeto ("gato", "persona"…), en minúsculas."""
+    """El sub_label del objeto en minúsculas: un nombre (cara o mascota) o, en versiones viejas, el tipo."""
     s = e.get('sub_label')
     if isinstance(s, (list, tuple)):
         s = s[0] if s else None
     return (s or '').strip().lower()
+
+
+TYPE_MODEL = 'mascotas'  # clasificador que dice qué es de verdad una "persona": persona, gato, perro o none
+TYPES = ('persona', 'gato', 'perro', 'none')
+
+
+def kind(e, model=TYPE_MODEL):
+    """Qué dijo el clasificador de tipo. Se guarda como atributo (data.<modelo>) para dejar el sub_label libre para
+    el nombre que pone el reconocimiento de caras; los eventos viejos lo traen en el sub_label."""
+    v = (e.get('data') or {}).get(model)
+    if v:
+        return str(v).strip().lower()
+    s = sub_label(e)
+    return s if s in TYPES else ''
+
+
+def kind_score(e, model=TYPE_MODEL):
+    d = e.get('data') or {}
+    if d.get(model):
+        return d.get(model + '_score')
+    return d.get('sub_label_score') if sub_label(e) in TYPES else None
+
+
+def name(e):
+    """Quién es, si Frigate lo reconoció: una cara registrada o una mascota ("Kakashi"). Vacío si no se sabe."""
+    s = e.get('sub_label')
+    if isinstance(s, (list, tuple)):
+        s = s[0] if s else None
+    s = (s or '').strip()
+    return '' if s.lower() in TYPES + ('unknown',) else s
 
 
 SURE = 0.8  # con este puntaje o más el detector manda: un clasificador no le quita la persona (¿alguien con su perro?)
@@ -26,7 +56,7 @@ SURE = 0.8  # con este puntaje o más el detector manda: un clasificador no le q
 
 def is_other(e, subs=('gato', 'perro', 'none')):
     """El clasificador dijo que no es persona y el detector tampoco estaba seguro."""
-    return sub_label(e) in subs and score(e) < SURE
+    return kind(e) in subs and score(e) < SURE
 
 
 def ready(events, labels, min_score=0, ignore_sub=()):

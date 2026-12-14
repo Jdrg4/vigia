@@ -89,6 +89,7 @@ which stays fixed for your home. Separate several with commas in `HOME_DEVICES`.
 | `LABELS` | What alerts: `person`, `car`, `dog`… (Frigate labels) |
 | `IGNORE_SUB_LABELS` | What the `mascotas` classifier marks and vigia skips (`gato,perro,none`) |
 | `MIN_SCORE` | Minimum detector score to alert (0 = Frigate's) |
+| `APRENDER_HORA` / `APRENDER_MODELOS` | Hour (0-23, or `no`) of the nightly learning pass, and the models it covers |
 | `TZ` | Time zone for the alert time, e.g. `America/Bogota` |
 
 Retention and what gets detected are set in `frigate/config.yml` (`record` and `objects`).
@@ -106,6 +107,18 @@ get dropped. What does help is a **classifier trained on your own camera's pictu
 3. vigia doesn't alert when the classifier said `gato`, `perro` or `none` (`IGNORE_SUB_LABELS`), unless the detector
    was sure (0.8 or more): it could be someone walking the dog.
 4. Also tracking `dog` and `cat` (`objects.track`) helps the detector name them right from the start.
+
+### Who is who: pets and people by name
+
+- **Pets:** the `quien` model names each cat or dog (one class per pet under Classification → `quien`). Outside
+  animals get their own class (e.g. `gato_vecino`), so you know they're not yours. A class can be renamed without
+  losing its pictures.
+- **People:** Frigate's face recognition collects faces under **Faces → Train**; give each one its name. The alert
+  says "Jose en entrada" and, when it doesn't know the face, "Persona desconocida en entrada" (unknown person).
+- **Learns on its own:** every night (`APRENDER_HORA`) vigia moves into training what Frigate recognized with high
+  confidence and the whole event confirms: one crop per event and a few per class, so a mistake isn't reinforced. For
+  faces it takes the confident but not perfect ones (0.80-0.95), which teach new angles and lighting. If something
+  went in wrong, delete it from the class in the UI.
 
 To swap the detector itself for a better one there's [Frigate+](https://frigate.video/plus/) (paid).
 
