@@ -56,5 +56,9 @@ classification:
 face_recognition:
   enabled: true
   model_size: small
-  min_area: 500
+  min_area: 250   # la cámara ve las caras pequeñas (detect de 768x432): con 500 no juntaba ninguna
   save_attempts: 300
+
+# Si abres la interfaz a internet (p. ej. Tailscale Funnel), frena a quien intente adivinar la contraseña.
+auth:
+  failed_login_rate_limit: "1/second;5/minute;20/hour"
